@@ -2,6 +2,7 @@ export const PhantomType = Object.freeze({
   WRAITH: 'wraith',
   STALKER: 'stalker',
   HUNTER: 'hunter',
+  DECOY: 'decoy',
 });
 
 export class Phantom {
@@ -160,6 +161,8 @@ export class Phantom {
         ? { glow: 'rgba(244, 63, 94, 0.28)', core: '#4c0519', stroke: '#fb7185' }
         : this.type === PhantomType.HUNTER
         ? { glow: 'rgba(245, 158, 11, 0.26)', core: '#451a03', stroke: '#fbbf24' }
+        : this.type === PhantomType.DECOY
+        ? { glow: 'rgba(148, 163, 184, 0.22)', core: '#1e293b', stroke: '#94a3b8' }
         : { glow: 'rgba(217, 70, 239, 0.24)', core: '#3b0764', stroke: '#e879f9' };
 
     // Spectral outer glow

@@ -3,7 +3,8 @@ import { Player } from './entities/Player.js';
 import { TileMap } from './world/TileMap.js';
 import { Mirror } from './entities/Mirror.js';
 import { HandheldMirror } from './entities/HandheldMirror.js';
-import { Phantom } from './entities/Phantom.js';
+import { Phantom, PhantomType } from './entities/Phantom.js';
+import { Pickup, PickupType } from './entities/Pickup.js';
 import { Switch, SwitchType } from './entities/Switch.js';
 import { ExitPortal } from './entities/ExitPortal.js';
 import { extractWallSegments } from './optics/Raycaster.js';
@@ -42,6 +43,7 @@ class Game {
     this.mirrors = this._createDefaultMirrors();
     this.handheldMirror = new HandheldMirror();
     this.phantoms = this._createDefaultPhantoms();
+    this.pickups = this._createDefaultPickups();
     this.switches = this._createDefaultSwitches();
     this.exitPortal = new ExitPortal(880, 320);
     this.player = new Player(120, 320);
@@ -133,6 +135,13 @@ class Game {
     ];
   }
 
+  _createDefaultPickups() {
+    return [
+      new Pickup({ x: 320, y: 140, type: PickupType.QUICKSILVER }),
+      new Pickup({ x: 640, y: 480, type: PickupType.HOURGLASS }),
+    ];
+  }
+
   _createDefaultSwitches() {
     return [
       new Switch({ x: 220, y: 120, type: SwitchType.PRESSURE }),
@@ -149,6 +158,7 @@ class Game {
     this.mirrors = this._createDefaultMirrors();
     this.handheldMirror = new HandheldMirror();
     this.phantoms = this._createDefaultPhantoms();
+    this.pickups = this._createDefaultPickups();
     this.switches = this._createDefaultSwitches();
     this.exitPortal = new ExitPortal(880, 320);
     this.player = new Player(120, 320);
@@ -232,6 +242,11 @@ class Game {
     for (const sw of this.switches) {
       sw.update(dt, this.player, interactPressed);
     }
+    for (const pickup of this.pickups) {
+      pickup.update(dt, this.player, this.handheldMirror, (bonus) => {
+        this.elapsedTime = Math.max(0, this.elapsedTime - bonus);
+      });
+    }
     this.exitPortal.update(dt, this.switches, this.tileMap);
     this.input.endFrame();
   }
@@ -253,7 +268,11 @@ class Game {
       const dist = Math.hypot(phantom.x - this.player.x, phantom.y - this.player.y);
       if (dist <= maxRadius) {
         if (phantom.banish()) {
-          this.score += 100;
+          if (phantom.type === PhantomType.DECOY) {
+            this.handheldMirror.charge = Math.max(0, this.handheldMirror.charge - 15);
+          } else {
+            this.score += 100;
+          }
         }
       }
     }
@@ -323,6 +342,9 @@ class Game {
       }
       for (const sw of this.switches) {
         sw.render(ctx);
+      }
+      for (const pickup of this.pickups) {
+        pickup.render(ctx);
       }
       this.exitPortal.render(ctx);
       for (const mirror of this.mirrors) {
