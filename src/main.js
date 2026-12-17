@@ -11,7 +11,16 @@ import { HUD } from './ui/HUD.js';
 import { EffectsManager } from './fx/EffectsManager.js';
 import { SoundEngine } from './audio/SoundEngine.js';
 import { level1 } from './levels/level1.js';
+import { level2 } from './levels/level2.js';
+import { level3 } from './levels/level3.js';
+import { level4 } from './levels/level4.js';
+import { level5 } from './levels/level5.js';
+import { level6 } from './levels/level6.js';
+import { level7 } from './levels/level7.js';
 import { extractWallSegments } from './optics/Raycaster.js';
+
+const LEVELS = [level1, level2, level3, level4, level5, level6, level7];
+const SAVE_KEY = 'g0227_cursed_mirror_save';
 
 export const CANVAS_WIDTH = 960;
 export const CANVAS_HEIGHT = 640;
@@ -46,7 +55,11 @@ class Game {
     this.hud = new HUD();
     this.fx = new EffectsManager(CANVAS_WIDTH, CANVAS_HEIGHT);
     this.sound = new SoundEngine();
-    this.currentLevel = level1;
+    this.saveData = this._loadSaveData();
+    this.levelIndex = 0;
+    this.gameOverReason = '';
+    this.lastTimeBonus = 0;
+    this.currentLevel = LEVELS[0];
     this.loadLevel(this.currentLevel);
 
     this._bindEvents();
@@ -62,9 +75,38 @@ class Game {
         }
       } else if (e.code === 'KeyM') {
         this.sound.toggleMute();
-      } else if (e.code === 'Enter' && this.state === GameState.MENU) {
-        this.sound.init();
-        this.setState(GameState.PLAYING);
+      } else if (e.code === 'Enter') {
+        if (this.state === GameState.MENU) {
+          this.sound.init();
+          this.score = 0;
+          this.loadLevel(LEVELS[this.levelIndex]);
+          this.setState(GameState.PLAYING);
+        } else if (this.state === GameState.LEVEL_COMPLETE) {
+          this.levelIndex += 1;
+          if (this.levelIndex < LEVELS.length) {
+            this.loadLevel(LEVELS[this.levelIndex]);
+            this.setState(GameState.PLAYING);
+          } else {
+            this.setState(GameState.VICTORY);
+          }
+        } else if (this.state === GameState.GAME_OVER) {
+          this.resetLevel();
+          this.setState(GameState.PLAYING);
+        } else if (this.state === GameState.VICTORY) {
+          this.levelIndex = 0;
+          this.score = 0;
+          this.loadLevel(LEVELS[0]);
+          this.setState(GameState.MENU);
+        }
+      } else if (this.state === GameState.MENU && e.code.startsWith('Digit')) {
+        const num = parseInt(e.code.replace('Digit', ''), 10);
+        if (num >= 1 && num <= LEVELS.length) {
+          this.levelIndex = num - 1;
+          this.sound.init();
+          this.score = 0;
+          this.loadLevel(LEVELS[this.levelIndex]);
+          this.setState(GameState.PLAYING);
+        }
       } else if (e.code === 'KeyR' && this.state !== GameState.MENU) {
         this.resetLevel();
         this.setState(GameState.PLAYING);
@@ -151,6 +193,29 @@ class Game {
       new Switch({ x: 220, y: 120, type: SwitchType.PRESSURE }),
       new Switch({ x: 520, y: 500, type: SwitchType.TIMED, duration: 12 }),
     ];
+  }
+
+  _loadSaveData() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // Ignore storage errors
+    }
+    return { highScore: 0, unlockedLevel: 1 };
+  }
+
+  _persistSaveData() {
+    this.saveData.highScore = Math.max(this.saveData.highScore, this.score);
+    this.saveData.unlockedLevel = Math.max(
+      this.saveData.unlockedLevel,
+      Math.min(LEVELS.length, this.levelIndex + 2)
+    );
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.saveData));
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   loadLevel(levelData) {
@@ -270,6 +335,38 @@ class Game {
       if (!p.alive || p.type === PhantomType.DECOY) continue;
       const d = Math.hypot(p.x - this.player.x, p.y - this.player.y);
       if (d < nearestDist) nearestDist = d;
+
+      // Caught by phantom
+      if (!p.banishing && p.stunTimer <= 0 && d <= p.radius + this.player.radius - 2) {
+        this.gameOverReason = 'Caught by an unseen Phantom';
+        this.sound.playShatter();
+        this.fx.triggerShake(10, 0.35);
+        this.setState(GameState.GAME_OVER);
+        this.input.endFrame();
+        return;
+      }
+    }
+
+    if (this.timeRemaining <= 0) {
+      this.gameOverReason = 'Time expired — the Manor claimed you';
+      this.sound.playShatter();
+      this.setState(GameState.GAME_OVER);
+      this.input.endFrame();
+      return;
+    }
+
+    if (this.exitPortal.isPlayerInside(this.player)) {
+      this.lastTimeBonus = Math.round(this.timeRemaining * 15);
+      this.score += this.lastTimeBonus;
+      this._persistSaveData();
+      this.sound.playChime();
+      if (this.levelIndex >= LEVELS.length - 1) {
+        this.setState(GameState.VICTORY);
+      } else {
+        this.setState(GameState.LEVEL_COMPLETE);
+      }
+      this.input.endFrame();
+      return;
     }
     this.sound.update(dt, {
       mirrorActive: this.handheldMirror.active,
@@ -359,18 +456,73 @@ class Game {
 
     if (this.state === GameState.MENU) {
       ctx.fillStyle = '#e2e8f0';
-      ctx.font = '700 42px "Segoe UI", sans-serif';
-      ctx.fillText('CURSED MIRROR', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 28);
+      ctx.font = '700 44px "Segoe UI", sans-serif';
+      ctx.fillText('CURSED MIRROR', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 70);
 
       ctx.fillStyle = '#6ee7f7';
       ctx.font = '500 16px "Segoe UI", sans-serif';
-      ctx.fillText('Press ENTER to enter the manor', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 22);
+      ctx.fillText('Press ENTER to start Level 1', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 18);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 13px "Segoe UI", sans-serif';
+      ctx.fillText(
+        `Level Select: Press [1 - 7]  •  High Score: ${this.saveData.highScore}`,
+        CANVAS_WIDTH / 2,
+        CANVAS_HEIGHT / 2 + 22
+      );
     } else if (this.state === GameState.PAUSED) {
       ctx.fillStyle = 'rgba(5, 6, 9, 0.65)';
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
       ctx.fillStyle = '#e2e8f0';
       ctx.font = '700 34px "Segoe UI", sans-serif';
       ctx.fillText('PAUSED', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+    } else if (this.state === GameState.LEVEL_COMPLETE) {
+      ctx.fillStyle = 'rgba(5, 6, 9, 0.78)';
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      ctx.fillStyle = '#34d399';
+      ctx.font = '700 36px "Segoe UI", sans-serif';
+      ctx.fillText(`LEVEL ${this.currentLevel.number} COMPLETE`, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 48);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '500 16px "Segoe UI", sans-serif';
+      ctx.fillText(
+        `Time Bonus: +${this.lastTimeBonus}  •  Total Score: ${this.score}`,
+        CANVAS_WIDTH / 2,
+        CANVAS_HEIGHT / 2
+      );
+
+      ctx.fillStyle = '#6ee7f7';
+      ctx.fillText('Press ENTER for Next Level', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 44);
+    } else if (this.state === GameState.GAME_OVER) {
+      ctx.fillStyle = 'rgba(15, 4, 8, 0.82)';
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      ctx.fillStyle = '#ef4444';
+      ctx.font = '700 38px "Segoe UI", sans-serif';
+      ctx.fillText('SHATTERED', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 48);
+
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = '500 16px "Segoe UI", sans-serif';
+      ctx.fillText(this.gameOverReason, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText('Press ENTER or R to Retry', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 44);
+    } else if (this.state === GameState.VICTORY) {
+      ctx.fillStyle = 'rgba(5, 10, 14, 0.85)';
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '700 40px "Segoe UI", sans-serif';
+      ctx.fillText('SOVEREIGN MIRROR BROKEN', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 52);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '500 17px "Segoe UI", sans-serif';
+      ctx.fillText(
+        `Final Score: ${this.score}  •  High Score: ${this.saveData.highScore}`,
+        CANVAS_WIDTH / 2,
+        CANVAS_HEIGHT / 2
+      );
+
+      ctx.fillStyle = '#6ee7f7';
+      ctx.fillText('Press ENTER to return to Menu', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 48);
     } else if (this.state === GameState.PLAYING) {
       ctx.save();
       this.fx.applyShake(ctx);
