@@ -25,7 +25,7 @@ function createLevel6Grid() {
 export const level6 = {
   number: 6,
   name: 'Hall of Distortion',
-  timeLimit: 75,
+  timeLimit: 80,
   darkFog: true,
   handheldEnabled: true,
   chargeConfig: { maxCharge: 80, drainRate: 28, rechargeRate: 4 },

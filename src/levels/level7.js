@@ -33,7 +33,7 @@ export const level7 = {
   darkFog: true,
   alarmOnUnlock: true,
   handheldEnabled: true,
-  chargeConfig: { maxCharge: 60, drainRate: 26, rechargeRate: 0 },
+  chargeConfig: { maxCharge: 60, drainRate: 22, rechargeRate: 0 },
   playerSpawn: { x: 80, y: 320 },
   grid: createLevel7Grid(),
   mirrors: [
