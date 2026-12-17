@@ -8,6 +8,7 @@ import { Pickup, PickupType } from './entities/Pickup.js';
 import { Switch, SwitchType } from './entities/Switch.js';
 import { ExitPortal } from './entities/ExitPortal.js';
 import { HUD } from './ui/HUD.js';
+import { level1 } from './levels/level1.js';
 import { extractWallSegments } from './optics/Raycaster.js';
 
 export const CANVAS_WIDTH = 960;
@@ -40,16 +41,9 @@ class Game {
     this.rafId = null;
 
     this.input = new InputManager(canvas);
-    this.tileMap = this._createDefaultMap();
-    this.wallSegments = extractWallSegments(this.tileMap);
-    this.mirrors = this._createDefaultMirrors();
-    this.handheldMirror = new HandheldMirror();
-    this.phantoms = this._createDefaultPhantoms();
-    this.pickups = this._createDefaultPickups();
-    this.switches = this._createDefaultSwitches();
-    this.exitPortal = new ExitPortal(880, 320);
-    this.player = new Player(120, 320);
     this.hud = new HUD();
+    this.currentLevel = level1;
+    this.loadLevel(this.currentLevel);
 
     this._bindEvents();
   }
@@ -152,21 +146,25 @@ class Game {
     ];
   }
 
-  resetLevel() {
+  loadLevel(levelData) {
+    this.currentLevel = levelData;
     this.elapsedTime = 0;
-    this.timeRemaining = 90;
+    this.timeRemaining = levelData.timeLimit;
     this.pulseCooldown = 0;
     this.pulses = [];
-    this.tileMap = this._createDefaultMap();
+    this.tileMap = new TileMap(levelData.grid, 40);
     this.wallSegments = extractWallSegments(this.tileMap);
-    this.mirrors = this._createDefaultMirrors();
-    this.handheldMirror = new HandheldMirror();
-    this.phantoms = this._createDefaultPhantoms();
-    this.pickups = this._createDefaultPickups();
-    this.switches = this._createDefaultSwitches();
-    this.exitPortal = new ExitPortal(880, 320);
-    this.player = new Player(120, 320);
-    this.hud = new HUD();
+    this.mirrors = levelData.mirrors.map((m) => new Mirror(m));
+    this.handheldMirror = new HandheldMirror(levelData.chargeConfig);
+    this.phantoms = levelData.phantoms.map((p) => new Phantom(p));
+    this.pickups = (levelData.pickups || []).map((p) => new Pickup(p));
+    this.switches = levelData.switches.map((s) => new Switch(s));
+    this.exitPortal = new ExitPortal(levelData.exit.x, levelData.exit.y);
+    this.player = new Player(levelData.playerSpawn.x, levelData.playerSpawn.y);
+  }
+
+  resetLevel() {
+    this.loadLevel(this.currentLevel);
   }
 
   setState(nextState) {
@@ -236,7 +234,7 @@ class Game {
     this.handheldMirror.update(
       dt,
       this.player,
-      this.input.isHandheldMirrorHeld(),
+      this.currentLevel.handheldEnabled && this.input.isHandheldMirrorHeld(),
       this.wallSegments
     );
     const activeMirrors = this.handheldMirror.active
@@ -384,6 +382,24 @@ class Game {
         ctx.restore();
       }
       this.player.render(ctx);
+
+      if (this.currentLevel.hints) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '500 12px "Segoe UI", sans-serif';
+        for (const hint of this.currentLevel.hints) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+          const textW = ctx.measureText(hint.text).width + 18;
+          ctx.fillRect(hint.x - textW / 2, hint.y - 12, textW, 24);
+          ctx.strokeStyle = 'rgba(110, 231, 247, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(hint.x - textW / 2, hint.y - 12, textW, 24);
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillText(hint.text, hint.x, hint.y);
+        }
+        ctx.restore();
+      }
 
       const nonDecoys = this.phantoms.filter((p) => p.type !== PhantomType.DECOY);
       const detectedCount = nonDecoys.filter((p) => p.tagged || !p.alive).length;
