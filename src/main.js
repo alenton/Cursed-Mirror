@@ -7,6 +7,7 @@ import { Phantom, PhantomType } from './entities/Phantom.js';
 import { Pickup, PickupType } from './entities/Pickup.js';
 import { Switch, SwitchType } from './entities/Switch.js';
 import { ExitPortal } from './entities/ExitPortal.js';
+import { HUD } from './ui/HUD.js';
 import { extractWallSegments } from './optics/Raycaster.js';
 
 export const CANVAS_WIDTH = 960;
@@ -32,6 +33,7 @@ class Game {
     this.lastTimestamp = 0;
     this.accumulator = 0;
     this.elapsedTime = 0;
+    this.timeRemaining = 90;
     this.score = 0;
     this.pulseCooldown = 0;
     this.pulses = [];
@@ -47,6 +49,7 @@ class Game {
     this.switches = this._createDefaultSwitches();
     this.exitPortal = new ExitPortal(880, 320);
     this.player = new Player(120, 320);
+    this.hud = new HUD();
 
     this._bindEvents();
   }
@@ -151,6 +154,7 @@ class Game {
 
   resetLevel() {
     this.elapsedTime = 0;
+    this.timeRemaining = 90;
     this.pulseCooldown = 0;
     this.pulses = [];
     this.tileMap = this._createDefaultMap();
@@ -162,6 +166,7 @@ class Game {
     this.switches = this._createDefaultSwitches();
     this.exitPortal = new ExitPortal(880, 320);
     this.player = new Player(120, 320);
+    this.hud = new HUD();
   }
 
   setState(nextState) {
@@ -193,6 +198,7 @@ class Game {
       return;
     }
     this.elapsedTime += dt;
+    this.timeRemaining = Math.max(0, this.timeRemaining - dt);
     this.player.update(dt, this.input, this.tileMap, { width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
 
     if (this.pulseCooldown > 0) {
@@ -244,7 +250,7 @@ class Game {
     }
     for (const pickup of this.pickups) {
       pickup.update(dt, this.player, this.handheldMirror, (bonus) => {
-        this.elapsedTime = Math.max(0, this.elapsedTime - bonus);
+        this.timeRemaining += bonus;
       });
     }
     this.exitPortal.update(dt, this.switches, this.tileMap);
@@ -378,6 +384,28 @@ class Game {
         ctx.restore();
       }
       this.player.render(ctx);
+
+      const nonDecoys = this.phantoms.filter((p) => p.type !== PhantomType.DECOY);
+      const detectedCount = nonDecoys.filter((p) => p.tagged || !p.alive).length;
+      const activeSwitches = this.switches.filter((s) => s.activated).length;
+
+      this.hud.render(ctx, {
+        width: CANVAS_WIDTH,
+        height: CANVAS_HEIGHT,
+        levelNumber: 1,
+        totalLevels: 7,
+        levelName: 'The Awakening',
+        score: this.score,
+        timeRemaining: this.timeRemaining,
+        charge: this.handheldMirror.charge,
+        maxCharge: this.handheldMirror.maxCharge,
+        overheated: this.handheldMirror.overheated,
+        entitiesDetected: detectedCount,
+        entitiesTotal: nonDecoys.length,
+        switchesActive: activeSwitches,
+        switchesTotal: this.switches.length,
+        elapsedTime: this.elapsedTime,
+      });
     }
   }
 }
