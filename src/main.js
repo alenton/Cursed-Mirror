@@ -1,3 +1,11 @@
+import {
+  CANVAS_WIDTH,
+  CANVAS_HEIGHT,
+  FIXED_DT,
+  MAX_FRAME_DT,
+  SAVE_KEY,
+  GameState,
+} from './config.js';
 import { InputManager } from './input.js';
 import { Player } from './entities/Player.js';
 import { TileMap } from './world/TileMap.js';
@@ -20,22 +28,6 @@ import { level7 } from './levels/level7.js';
 import { extractWallSegments } from './optics/Raycaster.js';
 
 const LEVELS = [level1, level2, level3, level4, level5, level6, level7];
-const SAVE_KEY = 'g0227_cursed_mirror_save';
-
-export const CANVAS_WIDTH = 960;
-export const CANVAS_HEIGHT = 640;
-
-export const FIXED_DT = 1 / 60;
-const MAX_FRAME_DT = 0.1;
-
-export const GameState = Object.freeze({
-  MENU: 'MENU',
-  PLAYING: 'PLAYING',
-  PAUSED: 'PAUSED',
-  LEVEL_COMPLETE: 'LEVEL_COMPLETE',
-  GAME_OVER: 'GAME_OVER',
-  VICTORY: 'VICTORY',
-});
 
 class Game {
   constructor(canvas) {
