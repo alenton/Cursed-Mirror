@@ -227,7 +227,7 @@ class Game {
       ? [...this.mirrors, this.handheldMirror]
       : this.mirrors;
     for (const phantom of this.phantoms) {
-      phantom.update(dt, activeMirrors, this.wallSegments);
+      phantom.update(dt, activeMirrors, this.wallSegments, this.player);
     }
     for (const sw of this.switches) {
       sw.update(dt, this.player, interactPressed);
