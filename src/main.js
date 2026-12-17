@@ -2,6 +2,7 @@ import { InputManager } from './input.js';
 import { Player } from './entities/Player.js';
 import { TileMap } from './world/TileMap.js';
 import { Mirror } from './entities/Mirror.js';
+import { Phantom } from './entities/Phantom.js';
 import { extractWallSegments } from './optics/Raycaster.js';
 
 export const CANVAS_WIDTH = 960;
@@ -33,6 +34,7 @@ class Game {
     this.tileMap = this._createDefaultMap();
     this.wallSegments = extractWallSegments(this.tileMap);
     this.mirrors = this._createDefaultMirrors();
+    this.phantoms = this._createDefaultPhantoms();
     this.player = new Player(120, 320);
 
     this._bindEvents();
@@ -98,11 +100,35 @@ class Game {
     ];
   }
 
+  _createDefaultPhantoms() {
+    return [
+      new Phantom({
+        x: 240,
+        y: 220,
+        waypoints: [
+          { x: 200, y: 160 },
+          { x: 260, y: 420 },
+        ],
+        speed: 65,
+      }),
+      new Phantom({
+        x: 680,
+        y: 360,
+        waypoints: [
+          { x: 560, y: 200 },
+          { x: 760, y: 460 },
+        ],
+        speed: 75,
+      }),
+    ];
+  }
+
   resetLevel() {
     this.elapsedTime = 0;
     this.tileMap = this._createDefaultMap();
     this.wallSegments = extractWallSegments(this.tileMap);
     this.mirrors = this._createDefaultMirrors();
+    this.phantoms = this._createDefaultPhantoms();
     this.player = new Player(120, 320);
   }
 
@@ -138,6 +164,9 @@ class Game {
     this.player.update(dt, this.input, this.tileMap, { width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
     for (const mirror of this.mirrors) {
       mirror.update(dt, this.wallSegments);
+    }
+    for (const phantom of this.phantoms) {
+      phantom.update(dt, this.mirrors, this.wallSegments);
     }
     this.input.endFrame();
   }
@@ -187,6 +216,25 @@ class Game {
       for (const mirror of this.mirrors) {
         mirror.renderCone(ctx);
       }
+
+      // Dual-pass: Phantoms are 100% invisible outside mirror reflection cones
+      for (const mirror of this.mirrors) {
+        if (mirror.conePolygon.length < 3) continue;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(mirror.conePolygon[0].x, mirror.conePolygon[0].y);
+        for (let i = 1; i < mirror.conePolygon.length; i++) {
+          ctx.lineTo(mirror.conePolygon[i].x, mirror.conePolygon[i].y);
+        }
+        ctx.closePath();
+        ctx.clip();
+
+        for (const phantom of this.phantoms) {
+          phantom.renderReflected(ctx);
+        }
+        ctx.restore();
+      }
+
       for (const mirror of this.mirrors) {
         mirror.renderBody(ctx);
       }
