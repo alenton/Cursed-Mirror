@@ -8,6 +8,7 @@ import { Pickup, PickupType } from './entities/Pickup.js';
 import { Switch, SwitchType } from './entities/Switch.js';
 import { ExitPortal } from './entities/ExitPortal.js';
 import { HUD } from './ui/HUD.js';
+import { EffectsManager } from './fx/EffectsManager.js';
 import { level1 } from './levels/level1.js';
 import { extractWallSegments } from './optics/Raycaster.js';
 
@@ -42,6 +43,7 @@ class Game {
 
     this.input = new InputManager(canvas);
     this.hud = new HUD();
+    this.fx = new EffectsManager(CANVAS_WIDTH, CANVAS_HEIGHT);
     this.currentLevel = level1;
     this.loadLevel(this.currentLevel);
 
@@ -252,6 +254,7 @@ class Game {
       });
     }
     this.exitPortal.update(dt, this.switches, this.tileMap);
+    this.fx.update(dt);
     this.input.endFrame();
   }
 
@@ -272,10 +275,14 @@ class Game {
       const dist = Math.hypot(phantom.x - this.player.x, phantom.y - this.player.y);
       if (dist <= maxRadius) {
         if (phantom.banish()) {
+          this.fx.spawnShatter(phantom.x, phantom.y, phantom.type === PhantomType.DECOY ? '#94a3b8' : '#e879f9');
+          this.fx.triggerShake(4, 0.18);
           if (phantom.type === PhantomType.DECOY) {
             this.handheldMirror.charge = Math.max(0, this.handheldMirror.charge - 15);
+            this.fx.triggerFlash('rgba(239, 68, 68, 0.35)', 0.45);
           } else {
             this.score += 100;
+            this.fx.triggerFlash('rgba(110, 231, 247, 0.25)', 0.3);
           }
         }
       }
@@ -296,6 +303,7 @@ class Game {
     for (const phantom of this.phantoms) {
       phantom.renderReflected(ctx);
     }
+    this.fx.renderDustInCone(ctx);
     ctx.restore();
   }
 
@@ -340,6 +348,8 @@ class Game {
       ctx.font = '700 34px "Segoe UI", sans-serif';
       ctx.fillText('PAUSED', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
     } else if (this.state === GameState.PLAYING) {
+      ctx.save();
+      this.fx.applyShake(ctx);
       this.tileMap.render(ctx);
       for (const sw of this.switches) {
         sw.renderRuneConnection(ctx, this.exitPortal.x, this.exitPortal.y);
@@ -382,6 +392,14 @@ class Game {
         ctx.restore();
       }
       this.player.render(ctx);
+      this.fx.renderParticles(ctx);
+      this.fx.renderOverlay(
+        ctx,
+        Boolean(this.currentLevel.darkFog),
+        Boolean(this.currentLevel.alarmOnUnlock && this.exitPortal.unlocked),
+        this.elapsedTime
+      );
+      ctx.restore();
 
       if (this.currentLevel.hints) {
         ctx.save();
