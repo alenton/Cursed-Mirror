@@ -4,6 +4,8 @@ import { TileMap } from './world/TileMap.js';
 import { Mirror } from './entities/Mirror.js';
 import { HandheldMirror } from './entities/HandheldMirror.js';
 import { Phantom } from './entities/Phantom.js';
+import { Switch, SwitchType } from './entities/Switch.js';
+import { ExitPortal } from './entities/ExitPortal.js';
 import { extractWallSegments } from './optics/Raycaster.js';
 
 export const CANVAS_WIDTH = 960;
@@ -40,6 +42,8 @@ class Game {
     this.mirrors = this._createDefaultMirrors();
     this.handheldMirror = new HandheldMirror();
     this.phantoms = this._createDefaultPhantoms();
+    this.switches = this._createDefaultSwitches();
+    this.exitPortal = new ExitPortal(880, 320);
     this.player = new Player(120, 320);
 
     this._bindEvents();
@@ -128,6 +132,13 @@ class Game {
     ];
   }
 
+  _createDefaultSwitches() {
+    return [
+      new Switch({ x: 220, y: 120, type: SwitchType.PRESSURE }),
+      new Switch({ x: 520, y: 500, type: SwitchType.TIMED, duration: 12 }),
+    ];
+  }
+
   resetLevel() {
     this.elapsedTime = 0;
     this.pulseCooldown = 0;
@@ -137,6 +148,8 @@ class Game {
     this.mirrors = this._createDefaultMirrors();
     this.handheldMirror = new HandheldMirror();
     this.phantoms = this._createDefaultPhantoms();
+    this.switches = this._createDefaultSwitches();
+    this.exitPortal = new ExitPortal(880, 320);
     this.player = new Player(120, 320);
   }
 
@@ -203,6 +216,11 @@ class Game {
     for (const phantom of this.phantoms) {
       phantom.update(dt, activeMirrors, this.wallSegments);
     }
+    const interactPressed = this.input.isInteractPressed();
+    for (const sw of this.switches) {
+      sw.update(dt, this.player, interactPressed);
+    }
+    this.exitPortal.update(dt, this.switches, this.tileMap);
     this.input.endFrame();
   }
 
@@ -271,6 +289,13 @@ class Game {
       ctx.fillText('PAUSED', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
     } else if (this.state === GameState.PLAYING) {
       this.tileMap.render(ctx);
+      for (const sw of this.switches) {
+        sw.renderRuneConnection(ctx, this.exitPortal.x, this.exitPortal.y);
+      }
+      for (const sw of this.switches) {
+        sw.render(ctx);
+      }
+      this.exitPortal.render(ctx);
       for (const mirror of this.mirrors) {
         mirror.renderCone(ctx);
       }
