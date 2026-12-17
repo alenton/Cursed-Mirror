@@ -1,5 +1,6 @@
 import { InputManager } from './input.js';
 import { Player } from './entities/Player.js';
+import { TileMap } from './world/TileMap.js';
 
 export const CANVAS_WIDTH = 960;
 export const CANVAS_HEIGHT = 640;
@@ -27,7 +28,8 @@ class Game {
     this.rafId = null;
 
     this.input = new InputManager(canvas);
-    this.player = new Player(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+    this.tileMap = this._createDefaultMap();
+    this.player = new Player(120, 320);
 
     this._bindEvents();
   }
@@ -65,9 +67,30 @@ class Game {
     });
   }
 
+  _createDefaultMap() {
+    // 24x16 grid (40px tiles = 960x640)
+    const grid = Array.from({ length: 16 }, (_, r) =>
+      Array.from({ length: 24 }, (_, c) => {
+        if (r === 0 || r === 15 || c === 0 || c === 23) return 1;
+        return 0;
+      })
+    );
+    // Sample gothic pillars, glass barrier, and exit door
+    grid[5][8] = 1;
+    grid[6][8] = 1;
+    grid[7][8] = 2;
+    grid[8][8] = 2;
+    grid[9][8] = 1;
+    grid[10][8] = 1;
+    grid[7][23] = 3;
+    grid[8][23] = 3;
+    return new TileMap(grid, 40);
+  }
+
   resetLevel() {
     this.elapsedTime = 0;
-    this.player = new Player(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+    this.tileMap = this._createDefaultMap();
+    this.player = new Player(120, 320);
   }
 
   setState(nextState) {
@@ -99,7 +122,7 @@ class Game {
       return;
     }
     this.elapsedTime += dt;
-    this.player.update(dt, this.input, [], { width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
+    this.player.update(dt, this.input, this.tileMap, { width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
     this.input.endFrame();
   }
 
@@ -144,6 +167,7 @@ class Game {
       ctx.font = '700 34px "Segoe UI", sans-serif';
       ctx.fillText('PAUSED', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
     } else if (this.state === GameState.PLAYING) {
+      this.tileMap.render(ctx);
       this.player.render(ctx);
     }
   }

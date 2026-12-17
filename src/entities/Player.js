@@ -1,3 +1,5 @@
+import { resolveCircleTileMap } from '../physics/Collision.js';
+
 export class Player {
   constructor(x, y) {
     this.x = x;
@@ -13,7 +15,7 @@ export class Player {
     this.dirY = 0;
   }
 
-  update(dt, input, walls = [], bounds = { width: 960, height: 640 }) {
+  update(dt, input, tileMap = null, bounds = { width: 960, height: 640 }) {
     const move = input.getMoveVector();
 
     this.vx += move.x * this.accel * dt;
@@ -37,7 +39,7 @@ export class Player {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
 
-    this._resolveCollisions(walls, bounds);
+    this._resolveCollisions(tileMap, bounds);
 
     // Update mouse-facing direction vector
     const dx = input.mouse.x - this.x;
@@ -50,38 +52,13 @@ export class Player {
     }
   }
 
-  _resolveCollisions(walls, bounds) {
+  _resolveCollisions(tileMap, bounds) {
     // Clamp to playfield bounds
     this.x = Math.max(this.radius, Math.min(bounds.width - this.radius, this.x));
     this.y = Math.max(this.radius, Math.min(bounds.height - this.radius, this.y));
 
-    // Circle vs AABB wall resolution
-    for (const wall of walls) {
-      const closestX = Math.max(wall.x, Math.min(this.x, wall.x + wall.w));
-      const closestY = Math.max(wall.y, Math.min(this.y, wall.y + wall.h));
-      const dx = this.x - closestX;
-      const dy = this.y - closestY;
-      const distSq = dx * dx + dy * dy;
-
-      if (distSq < this.radius * this.radius) {
-        const dist = Math.sqrt(distSq);
-        if (dist > 0.0001) {
-          const overlap = this.radius - dist;
-          this.x += (dx / dist) * overlap;
-          this.y += (dy / dist) * overlap;
-        } else {
-          // Center inside wall fallback: push out along shallowest axis
-          const leftPen = this.x - wall.x;
-          const rightPen = wall.x + wall.w - this.x;
-          const topPen = this.y - wall.y;
-          const bottomPen = wall.y + wall.h - this.y;
-          const minPen = Math.min(leftPen, rightPen, topPen, bottomPen);
-          if (minPen === leftPen) this.x = wall.x - this.radius;
-          else if (minPen === rightPen) this.x = wall.x + wall.w + this.radius;
-          else if (minPen === topPen) this.y = wall.y - this.radius;
-          else this.y = wall.y + wall.h + this.radius;
-        }
-      }
+    if (tileMap) {
+      resolveCircleTileMap(this, tileMap);
     }
   }
 
