@@ -138,3 +138,68 @@ export function isPointInCone(px, py, ox, oy, centerAngle, fovRadians, maxDist, 
   const hit = castRay(ox, oy, dx / dist, dy / dist, segments, dist);
   return hit.dist >= dist - 2;
 }
+
+/**
+ * Traces a central reflection ray across up to `maxBounces` mirror surfaces.
+ * Returns an array of bounce cones: { ox, oy, angle, range, bounceIndex, hitX, hitY }.
+ */
+export function traceBounceBeams(
+  ox,
+  oy,
+  angle,
+  wallSegments,
+  mirrors,
+  sourceMirror = null,
+  maxDist = 460,
+  maxBounces = 3
+) {
+  const bounces = [];
+  let curX = ox;
+  let curY = oy;
+  let curAngle = angle;
+  let ignoreMirror = sourceMirror;
+
+  for (let b = 0; b < maxBounces; b++) {
+    const dx = Math.cos(curAngle);
+    const dy = Math.sin(curAngle);
+
+    const mirrorSegs = [];
+    for (const m of mirrors) {
+      if (m === ignoreMirror || !m.getFaceSegment) continue;
+      mirrorSegs.push(m.getFaceSegment());
+    }
+
+    const allSegs = wallSegments.concat(mirrorSegs);
+    const hit = castRay(curX + dx * 2, curY + dy * 2, dx, dy, allSegs, maxDist);
+
+    if (!hit.hit || !hit.segment || hit.segment.type !== 'mirror') {
+      break;
+    }
+
+    const seg = hit.segment;
+    const dot = dx * seg.nx + dy * seg.ny;
+    // Reflect only if hitting the front reflective face
+    if (dot >= 0) {
+      break;
+    }
+
+    const rx = dx - 2 * dot * seg.nx;
+    const ry = dy - 2 * dot * seg.ny;
+    const reflectAngle = Math.atan2(ry, rx);
+
+    bounces.push({
+      ox: hit.x,
+      oy: hit.y,
+      angle: reflectAngle,
+      range: maxDist * Math.pow(0.82, b + 1),
+      bounceIndex: b + 1,
+    });
+
+    curX = hit.x;
+    curY = hit.y;
+    curAngle = reflectAngle;
+    ignoreMirror = seg.mirror;
+  }
+
+  return bounces;
+}

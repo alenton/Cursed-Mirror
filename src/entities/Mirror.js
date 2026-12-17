@@ -1,4 +1,4 @@
-import { castConePolygon, isPointInCone } from '../optics/Raycaster.js';
+import { castConePolygon, isPointInCone, traceBounceBeams } from '../optics/Raycaster.js';
 
 export class Mirror {
   constructor({
@@ -18,10 +18,35 @@ export class Mirror {
     this.rotatable = rotatable;
     this.width = width;
     this.conePolygon = [];
+    this.bounceCones = [];
     this.shimmerPhase = Math.random() * Math.PI * 2;
   }
 
-  update(dt, wallSegments) {
+  rotate45() {
+    if (!this.rotatable) return false;
+    this.angle += Math.PI / 4;
+    return true;
+  }
+
+  getFaceSegment() {
+    const nx = Math.cos(this.angle);
+    const ny = Math.sin(this.angle);
+    const tx = -ny;
+    const ty = nx;
+    const half = this.width * 0.5;
+    return {
+      x1: this.x - tx * half,
+      y1: this.y - ty * half,
+      x2: this.x + tx * half,
+      y2: this.y + ty * half,
+      nx,
+      ny,
+      mirror: this,
+      type: 'mirror',
+    };
+  }
+
+  update(dt, wallSegments, allMirrors = []) {
     this.shimmerPhase += dt * 2.4;
     this.conePolygon = castConePolygon(
       this.x,
@@ -32,19 +57,67 @@ export class Mirror {
       this.range,
       44
     );
+
+    this.bounceCones = [];
+    if (allMirrors.length > 1) {
+      const bounces = traceBounceBeams(
+        this.x,
+        this.y,
+        this.angle,
+        wallSegments,
+        allMirrors,
+        this,
+        this.range,
+        3
+      );
+      for (const b of bounces) {
+        const poly = castConePolygon(
+          b.ox,
+          b.oy,
+          b.angle,
+          this.fov * 0.75,
+          wallSegments,
+          b.range,
+          32
+        );
+        this.bounceCones.push({ ...b, polygon: poly });
+      }
+    }
   }
 
   containsPoint(px, py, wallSegments) {
-    return isPointInCone(
-      px,
-      py,
-      this.x,
-      this.y,
-      this.angle,
-      this.fov,
-      this.range,
-      wallSegments
-    );
+    if (
+      isPointInCone(
+        px,
+        py,
+        this.x,
+        this.y,
+        this.angle,
+        this.fov,
+        this.range,
+        wallSegments
+      )
+    ) {
+      return true;
+    }
+
+    for (const b of this.bounceCones) {
+      if (
+        isPointInCone(
+          px,
+          py,
+          b.ox,
+          b.oy,
+          b.angle,
+          this.fov * 0.75,
+          b.range,
+          wallSegments
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   renderCone(ctx) {
@@ -69,6 +142,26 @@ export class Mirror {
     ctx.fill();
 
     ctx.restore();
+
+    for (const b of this.bounceCones) {
+      if (b.polygon.length < 3) continue;
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const fade = Math.max(0.12, 0.28 - b.bounceIndex * 0.06);
+      const bGrad = ctx.createRadialGradient(b.ox, b.oy, 4, b.ox, b.oy, b.range);
+      bGrad.addColorStop(0, `rgba(165, 243, 252, ${fade})`);
+      bGrad.addColorStop(1, 'rgba(110, 231, 247, 0)');
+
+      ctx.beginPath();
+      ctx.moveTo(b.polygon[0].x, b.polygon[0].y);
+      for (let i = 1; i < b.polygon.length; i++) {
+        ctx.lineTo(b.polygon[i].x, b.polygon[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = bGrad;
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   renderBody(ctx) {
@@ -88,5 +181,25 @@ export class Mirror {
     ctx.fillRect(2, -this.width / 2 + 3, 3, this.width - 6);
 
     ctx.restore();
+
+    for (const b of this.bounceCones) {
+      if (b.polygon.length < 3) continue;
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const fade = Math.max(0.12, 0.28 - b.bounceIndex * 0.06);
+      const bGrad = ctx.createRadialGradient(b.ox, b.oy, 4, b.ox, b.oy, b.range);
+      bGrad.addColorStop(0, `rgba(165, 243, 252, ${fade})`);
+      bGrad.addColorStop(1, 'rgba(110, 231, 247, 0)');
+
+      ctx.beginPath();
+      ctx.moveTo(b.polygon[0].x, b.polygon[0].y);
+      for (let i = 1; i < b.polygon.length; i++) {
+        ctx.lineTo(b.polygon[i].x, b.polygon[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = bGrad;
+      ctx.fill();
+      ctx.restore();
+    }
   }
 }

@@ -105,6 +105,7 @@ class Game {
   _createDefaultMirrors() {
     return [
       new Mirror({ x: 46, y: 180, angle: 0.25, fov: Math.PI / 3, range: 440 }),
+      new Mirror({ x: 480, y: 240, angle: Math.PI * 0.75, fov: Math.PI / 3, range: 400, rotatable: true }),
       new Mirror({ x: 914, y: 460, angle: Math.PI + 0.2, fov: Math.PI / 3, range: 440 }),
     ];
   }
@@ -201,8 +202,20 @@ class Game {
       }
     }
 
+    const interactPressed = this.input.isInteractPressed();
+    if (interactPressed) {
+      for (const mirror of this.mirrors) {
+        if (!mirror.rotatable) continue;
+        const dist = Math.hypot(this.player.x - mirror.x, this.player.y - mirror.y);
+        if (dist <= 56) {
+          mirror.rotate45();
+          break;
+        }
+      }
+    }
+
     for (const mirror of this.mirrors) {
-      mirror.update(dt, this.wallSegments);
+      mirror.update(dt, this.wallSegments, this.mirrors);
     }
     this.handheldMirror.update(
       dt,
@@ -216,7 +229,6 @@ class Game {
     for (const phantom of this.phantoms) {
       phantom.update(dt, activeMirrors, this.wallSegments);
     }
-    const interactPressed = this.input.isInteractPressed();
     for (const sw of this.switches) {
       sw.update(dt, this.player, interactPressed);
     }
@@ -245,6 +257,23 @@ class Game {
         }
       }
     }
+  }
+
+  _renderPhantomsInPolygon(ctx, polygon) {
+    if (!polygon || polygon.length < 3) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(polygon[0].x, polygon[0].y);
+    for (let i = 1; i < polygon.length; i++) {
+      ctx.lineTo(polygon[i].x, polygon[i].y);
+    }
+    ctx.closePath();
+    ctx.clip();
+
+    for (const phantom of this.phantoms) {
+      phantom.renderReflected(ctx);
+    }
+    ctx.restore();
   }
 
   render() {
@@ -306,20 +335,12 @@ class Game {
         ? [...this.mirrors, this.handheldMirror]
         : this.mirrors;
       for (const mirror of renderMirrors) {
-        if (mirror.conePolygon.length < 3) continue;
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(mirror.conePolygon[0].x, mirror.conePolygon[0].y);
-        for (let i = 1; i < mirror.conePolygon.length; i++) {
-          ctx.lineTo(mirror.conePolygon[i].x, mirror.conePolygon[i].y);
+        this._renderPhantomsInPolygon(ctx, mirror.conePolygon);
+        if (mirror.bounceCones) {
+          for (const b of mirror.bounceCones) {
+            this._renderPhantomsInPolygon(ctx, b.polygon);
+          }
         }
-        ctx.closePath();
-        ctx.clip();
-
-        for (const phantom of this.phantoms) {
-          phantom.renderReflected(ctx);
-        }
-        ctx.restore();
       }
 
       for (const mirror of this.mirrors) {
