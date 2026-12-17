@@ -7,6 +7,9 @@ const EPSILON = 1e-6;
 export function intersectRaySegment(ox, oy, dx, dy, seg, maxDist = 1200) {
   const sx = seg.x2 - seg.x1;
   const sy = seg.y2 - seg.y1;
+  if (Math.abs(sx) < EPSILON && Math.abs(sy) < EPSILON) {
+    return null;
+  }
 
   const denom = dx * sy - dy * sx;
   if (Math.abs(denom) < EPSILON) {
@@ -154,12 +157,13 @@ export function traceBounceBeams(
   maxBounces = 3
 ) {
   const bounces = [];
+  const safeMaxBounces = Math.min(3, Math.max(0, maxBounces));
   let curX = ox;
   let curY = oy;
   let curAngle = angle;
   let ignoreMirror = sourceMirror;
 
-  for (let b = 0; b < maxBounces; b++) {
+  for (let b = 0; b < safeMaxBounces; b++) {
     const dx = Math.cos(curAngle);
     const dy = Math.sin(curAngle);
 

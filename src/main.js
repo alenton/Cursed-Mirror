@@ -236,6 +236,11 @@ class Game {
   }
 
   resetLevel() {
+    this.fx.particles = [];
+    this.fx.shakeTime = 0;
+    this.fx.shakeIntensity = 0;
+    this.fx.flashAlpha = 0;
+    this.sound.heartbeatTimer = 0;
     this.loadLevel(this.currentLevel);
   }
 
