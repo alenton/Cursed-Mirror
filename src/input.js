@@ -7,6 +7,7 @@ export class InputManager {
       x: canvas.width / 2,
       y: canvas.height / 2,
       down: false,
+      rightDown: false,
       clicked: false,
     };
 
@@ -35,19 +36,28 @@ export class InputManager {
       if (e.button === 0) {
         this.mouse.down = true;
         this.mouse.clicked = true;
+      } else if (e.button === 2) {
+        this.mouse.rightDown = true;
       }
     };
 
     this._onMouseUp = (e) => {
       if (e.button === 0) {
         this.mouse.down = false;
+      } else if (e.button === 2) {
+        this.mouse.rightDown = false;
       }
+    };
+
+    this._onContextMenu = (e) => {
+      e.preventDefault();
     };
 
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
     this.canvas.addEventListener('mousemove', this._onMouseMove);
     this.canvas.addEventListener('mousedown', this._onMouseDown);
+    this.canvas.addEventListener('contextmenu', this._onContextMenu);
     window.addEventListener('mouseup', this._onMouseUp);
   }
 
@@ -97,6 +107,10 @@ export class InputManager {
 
   isRestartPressed() {
     return this.consumePress('KeyR');
+  }
+
+  isHandheldMirrorHeld() {
+    return this.mouse.rightDown || this.isDown('ShiftLeft') || this.isDown('ShiftRight');
   }
 
   endFrame() {

@@ -2,6 +2,7 @@ import { InputManager } from './input.js';
 import { Player } from './entities/Player.js';
 import { TileMap } from './world/TileMap.js';
 import { Mirror } from './entities/Mirror.js';
+import { HandheldMirror } from './entities/HandheldMirror.js';
 import { Phantom } from './entities/Phantom.js';
 import { extractWallSegments } from './optics/Raycaster.js';
 
@@ -37,6 +38,7 @@ class Game {
     this.tileMap = this._createDefaultMap();
     this.wallSegments = extractWallSegments(this.tileMap);
     this.mirrors = this._createDefaultMirrors();
+    this.handheldMirror = new HandheldMirror();
     this.phantoms = this._createDefaultPhantoms();
     this.player = new Player(120, 320);
 
@@ -133,6 +135,7 @@ class Game {
     this.tileMap = this._createDefaultMap();
     this.wallSegments = extractWallSegments(this.tileMap);
     this.mirrors = this._createDefaultMirrors();
+    this.handheldMirror = new HandheldMirror();
     this.phantoms = this._createDefaultPhantoms();
     this.player = new Player(120, 320);
   }
@@ -188,8 +191,17 @@ class Game {
     for (const mirror of this.mirrors) {
       mirror.update(dt, this.wallSegments);
     }
+    this.handheldMirror.update(
+      dt,
+      this.player,
+      this.input.isHandheldMirrorHeld(),
+      this.wallSegments
+    );
+    const activeMirrors = this.handheldMirror.active
+      ? [...this.mirrors, this.handheldMirror]
+      : this.mirrors;
     for (const phantom of this.phantoms) {
-      phantom.update(dt, this.mirrors, this.wallSegments);
+      phantom.update(dt, activeMirrors, this.wallSegments);
     }
     this.input.endFrame();
   }
@@ -262,9 +274,13 @@ class Game {
       for (const mirror of this.mirrors) {
         mirror.renderCone(ctx);
       }
+      this.handheldMirror.renderCone(ctx);
 
       // Dual-pass: Phantoms are 100% invisible outside mirror reflection cones
-      for (const mirror of this.mirrors) {
+      const renderMirrors = this.handheldMirror.active
+        ? [...this.mirrors, this.handheldMirror]
+        : this.mirrors;
+      for (const mirror of renderMirrors) {
         if (mirror.conePolygon.length < 3) continue;
         ctx.save();
         ctx.beginPath();
