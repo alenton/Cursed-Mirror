@@ -1,3 +1,6 @@
+import { InputManager } from './input.js';
+import { Player } from './entities/Player.js';
+
 export const CANVAS_WIDTH = 960;
 export const CANVAS_HEIGHT = 640;
 
@@ -23,6 +26,9 @@ class Game {
     this.elapsedTime = 0;
     this.rafId = null;
 
+    this.input = new InputManager(canvas);
+    this.player = new Player(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+
     this._bindEvents();
   }
 
@@ -37,6 +43,7 @@ class Game {
       } else if (e.code === 'Enter' && this.state === GameState.MENU) {
         this.setState(GameState.PLAYING);
       } else if (e.code === 'KeyR' && this.state !== GameState.MENU) {
+        this.resetLevel();
         this.setState(GameState.PLAYING);
       }
     });
@@ -53,8 +60,14 @@ class Game {
     });
 
     restartBtn?.addEventListener('click', () => {
+      this.resetLevel();
       this.setState(GameState.PLAYING);
     });
+  }
+
+  resetLevel() {
+    this.elapsedTime = 0;
+    this.player = new Player(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
   }
 
   setState(nextState) {
@@ -82,9 +95,12 @@ class Game {
 
   update(dt) {
     if (this.state !== GameState.PLAYING) {
+      this.input.endFrame();
       return;
     }
     this.elapsedTime += dt;
+    this.player.update(dt, this.input, [], { width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
+    this.input.endFrame();
   }
 
   render() {
@@ -128,13 +144,7 @@ class Game {
       ctx.font = '700 34px "Segoe UI", sans-serif';
       ctx.fillText('PAUSED', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
     } else if (this.state === GameState.PLAYING) {
-      ctx.fillStyle = '#64748b';
-      ctx.font = '500 14px "Segoe UI", sans-serif';
-      ctx.fillText(
-        `State: ${this.state} | Time: ${this.elapsedTime.toFixed(1)}s`,
-        CANVAS_WIDTH / 2,
-        CANVAS_HEIGHT / 2
-      );
+      this.player.render(ctx);
     }
   }
 }
