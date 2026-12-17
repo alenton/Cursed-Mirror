@@ -9,6 +9,7 @@ import { Switch, SwitchType } from './entities/Switch.js';
 import { ExitPortal } from './entities/ExitPortal.js';
 import { HUD } from './ui/HUD.js';
 import { EffectsManager } from './fx/EffectsManager.js';
+import { SoundEngine } from './audio/SoundEngine.js';
 import { level1 } from './levels/level1.js';
 import { extractWallSegments } from './optics/Raycaster.js';
 
@@ -44,6 +45,7 @@ class Game {
     this.input = new InputManager(canvas);
     this.hud = new HUD();
     this.fx = new EffectsManager(CANVAS_WIDTH, CANVAS_HEIGHT);
+    this.sound = new SoundEngine();
     this.currentLevel = level1;
     this.loadLevel(this.currentLevel);
 
@@ -58,7 +60,10 @@ class Game {
         } else if (this.state === GameState.PAUSED) {
           this.setState(GameState.PLAYING);
         }
+      } else if (e.code === 'KeyM') {
+        this.sound.toggleMute();
       } else if (e.code === 'Enter' && this.state === GameState.MENU) {
+        this.sound.init();
         this.setState(GameState.PLAYING);
       } else if (e.code === 'KeyR' && this.state !== GameState.MENU) {
         this.resetLevel();
@@ -246,7 +251,11 @@ class Game {
       phantom.update(dt, activeMirrors, this.wallSegments, this.player);
     }
     for (const sw of this.switches) {
+      const wasActive = sw.activated;
       sw.update(dt, this.player, interactPressed);
+      if (!wasActive && sw.activated) {
+        this.sound.playSwitchClunk();
+      }
     }
     for (const pickup of this.pickups) {
       pickup.update(dt, this.player, this.handheldMirror, (bonus) => {
@@ -255,6 +264,19 @@ class Game {
     }
     this.exitPortal.update(dt, this.switches, this.tileMap);
     this.fx.update(dt);
+
+    let nearestDist = Infinity;
+    for (const p of this.phantoms) {
+      if (!p.alive || p.type === PhantomType.DECOY) continue;
+      const d = Math.hypot(p.x - this.player.x, p.y - this.player.y);
+      if (d < nearestDist) nearestDist = d;
+    }
+    this.sound.update(dt, {
+      mirrorActive: this.handheldMirror.active,
+      chargeRatio: this.handheldMirror.charge / this.handheldMirror.maxCharge,
+      nearestPhantomDist: nearestDist,
+    });
+
     this.input.endFrame();
   }
 
@@ -280,9 +302,11 @@ class Game {
           if (phantom.type === PhantomType.DECOY) {
             this.handheldMirror.charge = Math.max(0, this.handheldMirror.charge - 15);
             this.fx.triggerFlash('rgba(239, 68, 68, 0.35)', 0.45);
+            this.sound.playShatter();
           } else {
             this.score += 100;
             this.fx.triggerFlash('rgba(110, 231, 247, 0.25)', 0.3);
+            this.sound.playChime();
           }
         }
       }
