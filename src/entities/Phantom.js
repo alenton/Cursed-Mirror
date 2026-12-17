@@ -17,14 +17,44 @@ export class Phantom {
 
     this.alive = true;
     this.tagged = false;
+    this.banishing = false;
+    this.dissolveTimer = 0;
+    this.dissolveDuration = 0.45;
+    this.stunTimer = 0;
     this.isReflected = false;
     this.pulsePhase = Math.random() * Math.PI * 2;
+  }
+
+  banish() {
+    if (!this.alive || this.banishing) return false;
+    this.tagged = true;
+    this.banishing = true;
+    this.dissolveTimer = this.dissolveDuration;
+    return true;
+  }
+
+  stun(duration = 2.5) {
+    if (!this.alive || this.banishing) return;
+    this.stunTimer = Math.max(this.stunTimer, duration);
   }
 
   update(dt, mirrors = [], wallSegments = []) {
     if (!this.alive) return;
 
     this.pulsePhase += dt * 4;
+
+    if (this.banishing) {
+      this.dissolveTimer -= dt;
+      if (this.dissolveTimer <= 0) {
+        this.alive = false;
+        this.banishing = false;
+      }
+      return;
+    }
+
+    if (this.stunTimer > 0) {
+      this.stunTimer = Math.max(0, this.stunTimer - dt);
+    }
 
     // Check if inside any active mirror reflection cone
     this.isReflected = false;
@@ -36,7 +66,7 @@ export class Phantom {
     }
 
     // Patrol between waypoints
-    if (this.waypoints.length > 1) {
+    if (this.waypoints.length > 1 && this.stunTimer <= 0) {
       const target = this.waypoints[this.waypointIndex];
       const dx = target.x - this.x;
       const dy = target.y - this.y;
@@ -59,9 +89,23 @@ export class Phantom {
     if (!this.alive) return;
 
     const pulse = 1 + 0.12 * Math.sin(this.pulsePhase);
+    const dissolveProgress = this.banishing
+      ? 1 - Math.max(0, this.dissolveTimer / this.dissolveDuration)
+      : 0;
 
     ctx.save();
-    ctx.translate(this.x, this.y);
+    const jitterX = this.banishing ? (Math.random() - 0.5) * 8 * (1 - dissolveProgress) : 0;
+    const jitterY = this.banishing ? (Math.random() - 0.5) * 8 * (1 - dissolveProgress) : 0;
+    ctx.translate(this.x + jitterX, this.y + jitterY);
+    ctx.globalAlpha = this.banishing ? 1 - dissolveProgress : 1;
+
+    if (this.banishing) {
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius * (1 + dissolveProgress * 2.2), 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(110, 231, 247, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
 
     // Spectral outer glow
     ctx.beginPath();

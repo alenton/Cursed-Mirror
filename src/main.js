@@ -28,6 +28,9 @@ class Game {
     this.lastTimestamp = 0;
     this.accumulator = 0;
     this.elapsedTime = 0;
+    this.score = 0;
+    this.pulseCooldown = 0;
+    this.pulses = [];
     this.rafId = null;
 
     this.input = new InputManager(canvas);
@@ -125,6 +128,8 @@ class Game {
 
   resetLevel() {
     this.elapsedTime = 0;
+    this.pulseCooldown = 0;
+    this.pulses = [];
     this.tileMap = this._createDefaultMap();
     this.wallSegments = extractWallSegments(this.tileMap);
     this.mirrors = this._createDefaultMirrors();
@@ -162,6 +167,24 @@ class Game {
     }
     this.elapsedTime += dt;
     this.player.update(dt, this.input, this.tileMap, { width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
+
+    if (this.pulseCooldown > 0) {
+      this.pulseCooldown = Math.max(0, this.pulseCooldown - dt);
+    }
+
+    if (this.input.isPulsePressed() && this.pulseCooldown <= 0) {
+      this._triggerMirrorPulse();
+    }
+
+    for (let i = this.pulses.length - 1; i >= 0; i--) {
+      const p = this.pulses[i];
+      p.radius += p.speed * dt;
+      p.alpha -= dt * 2.2;
+      if (p.alpha <= 0 || p.radius >= p.maxRadius) {
+        this.pulses.splice(i, 1);
+      }
+    }
+
     for (const mirror of this.mirrors) {
       mirror.update(dt, this.wallSegments);
     }
@@ -169,6 +192,29 @@ class Game {
       phantom.update(dt, this.mirrors, this.wallSegments);
     }
     this.input.endFrame();
+  }
+
+  _triggerMirrorPulse() {
+    this.pulseCooldown = 0.35;
+    const maxRadius = 260;
+    this.pulses.push({
+      x: this.player.x,
+      y: this.player.y,
+      radius: 14,
+      maxRadius,
+      speed: 540,
+      alpha: 0.9,
+    });
+
+    for (const phantom of this.phantoms) {
+      if (!phantom.alive || !phantom.isReflected) continue;
+      const dist = Math.hypot(phantom.x - this.player.x, phantom.y - this.player.y);
+      if (dist <= maxRadius) {
+        if (phantom.banish()) {
+          this.score += 100;
+        }
+      }
+    }
   }
 
   render() {
@@ -237,6 +283,15 @@ class Game {
 
       for (const mirror of this.mirrors) {
         mirror.renderBody(ctx);
+      }
+      for (const p of this.pulses) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(110, 231, 247, ${Math.max(0, p.alpha)})`;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
       }
       this.player.render(ctx);
     }
