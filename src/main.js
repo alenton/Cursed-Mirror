@@ -1,6 +1,8 @@
 import { InputManager } from './input.js';
 import { Player } from './entities/Player.js';
 import { TileMap } from './world/TileMap.js';
+import { Mirror } from './entities/Mirror.js';
+import { extractWallSegments } from './optics/Raycaster.js';
 
 export const CANVAS_WIDTH = 960;
 export const CANVAS_HEIGHT = 640;
@@ -29,6 +31,8 @@ class Game {
 
     this.input = new InputManager(canvas);
     this.tileMap = this._createDefaultMap();
+    this.wallSegments = extractWallSegments(this.tileMap);
+    this.mirrors = this._createDefaultMirrors();
     this.player = new Player(120, 320);
 
     this._bindEvents();
@@ -87,9 +91,18 @@ class Game {
     return new TileMap(grid, 40);
   }
 
+  _createDefaultMirrors() {
+    return [
+      new Mirror({ x: 46, y: 180, angle: 0.25, fov: Math.PI / 3, range: 440 }),
+      new Mirror({ x: 914, y: 460, angle: Math.PI + 0.2, fov: Math.PI / 3, range: 440 }),
+    ];
+  }
+
   resetLevel() {
     this.elapsedTime = 0;
     this.tileMap = this._createDefaultMap();
+    this.wallSegments = extractWallSegments(this.tileMap);
+    this.mirrors = this._createDefaultMirrors();
     this.player = new Player(120, 320);
   }
 
@@ -123,6 +136,9 @@ class Game {
     }
     this.elapsedTime += dt;
     this.player.update(dt, this.input, this.tileMap, { width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
+    for (const mirror of this.mirrors) {
+      mirror.update(dt, this.wallSegments);
+    }
     this.input.endFrame();
   }
 
@@ -168,6 +184,12 @@ class Game {
       ctx.fillText('PAUSED', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
     } else if (this.state === GameState.PLAYING) {
       this.tileMap.render(ctx);
+      for (const mirror of this.mirrors) {
+        mirror.renderCone(ctx);
+      }
+      for (const mirror of this.mirrors) {
+        mirror.renderBody(ctx);
+      }
       this.player.render(ctx);
     }
   }
