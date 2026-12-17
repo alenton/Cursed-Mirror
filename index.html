@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0227 — Cursed Mirror</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="game-header">
+      <div class="brand">
+        <span class="brand-code">G0227</span>
+        <h1 class="brand-title">CURSED MIRROR</h1>
+      </div>
+      <div class="header-controls">
+        <button id="btn-pause" class="hud-btn" type="button" title="Pause (P)">Pause [P]</button>
+        <button id="btn-restart" class="hud-btn" type="button" title="Restart Level (R)">Restart [R]</button>
+      </div>
+    </header>
+
+    <main class="viewport-frame">
+      <canvas id="game-canvas" width="960" height="640" aria-label="Cursed Mirror Game Canvas"></canvas>
+      <div class="scanlines" aria-hidden="true"></div>
+      <div class="vignette" aria-hidden="true"></div>
+    </main>
+
+    <footer class="game-footer">
+      <span>Move: <kbd>WASD</kbd> / <kbd>Arrows</kbd></span>
+      <span>Aim Mirror: <kbd>Mouse</kbd></span>
+      <span>Pulse: <kbd>Space</kbd> / <kbd>Click</kbd></span>
+      <span>Interact: <kbd>E</kbd></span>
+    </footer>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
